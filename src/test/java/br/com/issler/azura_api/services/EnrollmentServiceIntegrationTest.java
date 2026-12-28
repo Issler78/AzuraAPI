@@ -1,5 +1,6 @@
 package br.com.issler.azura_api.services;
 
+import br.com.issler.azura_api.clients.enums.GatewayErrorType;
 import br.com.issler.azura_api.clients.exceptions.GatewayServiceException;
 import br.com.issler.azura_api.database.models.CategoryEntity;
 import br.com.issler.azura_api.database.models.CourseEntity;
@@ -13,6 +14,7 @@ import br.com.issler.azura_api.dtos.payment.responses.PaymentResponse;
 import br.com.issler.azura_api.enums.PaymentMethodType;
 import br.com.issler.azura_api.enums.PaymentStatusType;
 import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
+import com.github.tomakehurst.wiremock.stubbing.Scenario;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -186,7 +188,7 @@ class EnrollmentServiceIntegrationTest {
     }
 
     @Test
-    @DisplayName("Should throw exception when trying to save enrollment and the gateway return an error 500")
+    @DisplayName("Should fail payment after exhausting gateway retry attempts")
     void saveCaseGatewayError() throws Exception {
         // configure bd with fake data
         CategoryEntity category = categoryRepository.save(CategoryEntity.builder()
@@ -220,20 +222,111 @@ class EnrollmentServiceIntegrationTest {
                 .paymentMethod(PaymentMethodType.CREDIT_CARD)
                 .build();
 
-        assertThrows(GatewayServiceException.class, () -> enrollmentService.save(dto, user));
+        GatewayServiceException exception = assertThrows(GatewayServiceException.class, () -> enrollmentService.save(dto, user));
 
 
 
         assertEquals(1, enrollmentRepository.count());
-
-        wireMock.verify(postRequestedFor(urlEqualTo("/v1/payments")));
-        assertEquals(1, paymentRepository.count());
-
         PaymentEntity payment = paymentRepository.findAll().getFirst();
         assertNotNull(payment);
         assertEquals(PaymentStatusType.FAILED, payment.getStatus());
 
+        // check retry and idempotency key
+        wireMock.verify(
+                4, postRequestedFor(urlEqualTo("/v1/payments"))
+                        .withHeader("Idempotency-Key", equalTo(payment.getIdempotencyKey().toString()))
+        );
+        assertEquals(1, paymentRepository.count());
+
         assertNotNull(payment.getFailureReason());
         assertNull(payment.getGatewayPaymentId());
+        assertEquals(GatewayErrorType.SERVICE_UNAVAILABLE, exception.getType());
+    }
+
+    @Test
+    @DisplayName("Should save enrollment and payment successfully after gateway retry")
+    void saveCaseGatewayRetrySuccess() throws Exception {
+
+        // configure db with fake data
+        CategoryEntity category = categoryRepository.save(
+                CategoryEntity.builder()
+                        .name("Test Category")
+                        .build());
+
+        CourseEntity course = courseRepository.save(
+                CourseEntity.builder()
+                        .title("Test Course")
+                        .description("Test Description")
+                        .price(new BigDecimal("100.00"))
+                        .category(category)
+                        .build());
+
+        UserEntity user = userRepository.save(
+                UserEntity.builder()
+                        .name("Test User")
+                        .email("test@example.com")
+                        .password("testpassword")
+                        .cpf("12345678900")
+                        .build());
+
+
+        // configure wire mock when call the gateway
+        GatewayPaymentResponse response = GatewayPaymentResponse.builder()
+                .gatewayPaymentId(UUID.randomUUID())
+                .amount(new BigDecimal("100.00"))
+                .status(PaymentStatusType.ACCEPTED)
+                .paymentMethod(PaymentMethodType.CREDIT_CARD)
+                .paidAt(LocalDateTime.now()).build();
+        String jsonResponse = objectMapper.writeValueAsString(response);
+
+
+        // first attempt
+        wireMock.stubFor(
+                post(urlEqualTo("/v1/payments"))
+                        .inScenario("Gateway retry")
+                        .whenScenarioStateIs(Scenario.STARTED)
+                        .willReturn(aResponse().withStatus(500))
+                        .willSetStateTo("FAILED_ONCE")
+        );
+
+        // second attempt
+        wireMock.stubFor(
+                post(urlEqualTo("/v1/payments"))
+                        .inScenario("Gateway retry")
+                        .whenScenarioStateIs("FAILED_ONCE")
+                        .willReturn(aResponse().withStatus(500))
+                        .willSetStateTo("RECOVERED")
+        );
+
+        // third attempt
+        wireMock.stubFor(
+                post(urlEqualTo("/v1/payments"))
+                        .inScenario("Gateway retry")
+                        .whenScenarioStateIs("RECOVERED")
+                        .willReturn(okJson(jsonResponse))
+        );
+
+
+
+        CreateEnrollmentDTO dto = CreateEnrollmentDTO.builder()
+                .courseId(course.getId())
+                .paymentMethod(PaymentMethodType.CREDIT_CARD)
+                .build();
+
+        assertDoesNotThrow(() -> enrollmentService.save(dto, user));
+
+        assertEquals(1, enrollmentRepository.count());
+        assertEquals(1, paymentRepository.count());
+
+        wireMock.verify(3, postRequestedFor(
+                urlEqualTo("/v1/payments")
+        ));
+
+        PaymentEntity payment = paymentRepository.findAll().getFirst();
+
+        assertNotNull(payment);
+        assertNotNull(payment.getGatewayPaymentId());
+        assertNull(payment.getFailureReason());
+        assertNotEquals(PaymentStatusType.FAILED, payment.getStatus());
     }
 }

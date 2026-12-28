@@ -7,6 +7,7 @@ import br.com.issler.azura_api.clients.dtos.requests.GatewayRequestBody;
 import br.com.issler.azura_api.dtos.payment.responses.PaymentResponse;
 import br.com.issler.azura_api.clients.exceptions.GatewayUnexpectedResponseException;
 import br.com.issler.azura_api.mappers.IPaymentMapper;
+import io.github.resilience4j.retry.annotation.Retry;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatusCode;
@@ -58,6 +59,7 @@ public class GatewayClient {
                 .build();
     }
 
+    @Retry(name = "fakeGateway")
     public PaymentResponse send(PaymentEntity payment, String payerCpf, UUID idempotencyKey) {
         // gatewayPaymentResponse and paymentResponse are the same, but we need to map them because the gateway response has a different name for the fields in the future
         GatewayRequestBody gatewayRequestBody = GatewayRequestBody.builder()

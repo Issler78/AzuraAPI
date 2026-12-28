@@ -9,7 +9,7 @@ spring:
     gateway-key: ${GATEWAY_KEY}
     gateway-url: "http://localhost:8090" # Be careful, check if the port is correct for localhost, or the uri if the fake gateway is up
     connect-timeout: 2000 # 2s
-    read-timeout: 10000 # 10s
+    read-timeout: 3000 # 3s
   datasource:
     url: jdbc:postgresql://localhost:5432/azura
     username: ${DB_USER}
@@ -27,3 +27,13 @@ spring:
 jwt:
   key: "${JWT_KEY}"
   expiration: ${JWT_EXPIRATION:900000} # 15 min
+resilience4j:
+  retry:
+    instances:
+      fakeGateway:
+        max-attempts: 4 # 3 retries + 1 initial attempt
+        wait-duration: 1s
+        enable-exponential-backoff: true
+        exponential-backoff-multiplier: 2
+        exponential-max-wait-duration: 10s
+        retry-exception-predicate: br.com.issler.azura_api.clients.resilience.GatewayRetryPredicate

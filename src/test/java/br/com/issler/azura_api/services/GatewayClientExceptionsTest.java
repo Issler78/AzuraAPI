@@ -41,7 +41,7 @@ public class GatewayClientExceptionsTest {
     }
 
     @Test
-    @DisplayName("Should return read timeout exception")
+    @DisplayName("Should return read timeout exception and retry 3 times")
     void returnReadTimeoutException(){
         wireMock.stubFor(
                 post(urlEqualTo("/v1/payments")).willReturn(
@@ -54,6 +54,7 @@ public class GatewayClientExceptionsTest {
         });
 
         assertEquals(GatewayErrorType.READ_TIMEOUT, exception.getType());
+        wireMock.verify(4, postRequestedFor(urlEqualTo("/v1/payments")));
     }
 
     @Test
@@ -89,7 +90,7 @@ public class GatewayClientExceptionsTest {
     }
 
     @Test
-    @DisplayName("Should return service unavailable exception")
+    @DisplayName("Should return service unavailable exception and retry 3 times")
     void returnServiceUnavailableException(){
         wireMock.stubFor(
                 post(urlEqualTo("/v1/payments")).willReturn(
@@ -102,5 +103,6 @@ public class GatewayClientExceptionsTest {
         });
 
         assertEquals(GatewayErrorType.SERVICE_UNAVAILABLE, exception.getType());
+        wireMock.verify(4, postRequestedFor(urlEqualTo("/v1/payments")));
     }
 }
