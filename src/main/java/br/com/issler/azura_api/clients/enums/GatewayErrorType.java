@@ -10,5 +10,7 @@ public enum GatewayErrorType {
 
     CLIENT_ERROR,
 
-    UNKNOWN
+    UNKNOWN,
+
+    CIRCUIT_BREAKER_OPEN
 }

@@ -24,9 +24,10 @@ public class GlobalExceptionsHandler {
             case CLIENT_ERROR -> HttpStatus.BAD_REQUEST;
             case RATE_LIMITED -> HttpStatus.TOO_MANY_REQUESTS;
             case READ_TIMEOUT,
-                 CONNECT_TIMEOUT,
-                 CONNECTION_FAILURE,
-                 SERVICE_UNAVAILABLE -> HttpStatus.BAD_GATEWAY;
+                 CONNECT_TIMEOUT -> HttpStatus.GATEWAY_TIMEOUT;
+            case CONNECTION_FAILURE -> HttpStatus.BAD_GATEWAY;
+            case SERVICE_UNAVAILABLE,
+                 CIRCUIT_BREAKER_OPEN -> HttpStatus.SERVICE_UNAVAILABLE;
             case UNKNOWN -> HttpStatus.INTERNAL_SERVER_ERROR;
         };
 
