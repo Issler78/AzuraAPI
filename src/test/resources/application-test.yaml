@@ -24,6 +24,7 @@ logging:
     org.springframework.test.context.cache: DEBUG
 resilience4j:
   retry:
+    retry-aspect-order: 3
     instances:
       fakeGateway:
         max-attempts: 4 # 3 retries + 1 initial attempt
@@ -33,6 +34,7 @@ resilience4j:
         exponential-max-wait-duration: 500ms
         retry-exception-predicate: br.com.issler.azura_api.clients.resilience.GatewayRetryPredicate
   circuitbreaker:
+    circuit-breaker-aspect-order: 2
     instances:
       fakeGateway:
         sliding-window-type: COUNT_BASED
@@ -41,3 +43,9 @@ resilience4j:
         failure-rate-threshold: 50
         wait-duration-in-open-state: 60s
         automatic-transition-from-open-to-half-open-enabled: false
+  bulkhead:
+    bulkhead-aspect-order: 1
+    instances:
+      fakeGateway:
+        max-concurrent-calls: 2
+        max-wait-duration: 0ms

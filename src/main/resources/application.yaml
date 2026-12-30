@@ -29,6 +29,7 @@ jwt:
   expiration: ${JWT_EXPIRATION:900000} # 15 min
 resilience4j:
   retry:
+    retry-aspect-order: 3
     instances:
       fakeGateway:
         max-attempts: 4 # 3 retries + 1 initial attempt
@@ -38,6 +39,7 @@ resilience4j:
         exponential-max-wait-duration: 10s
         retry-exception-predicate: br.com.issler.azura_api.clients.resilience.GatewayRetryPredicate
   circuitbreaker:
+    circuit-breaker-aspect-order: 2
     instances:
       fakeGateway:
         sliding-window-type: COUNT_BASED
@@ -51,3 +53,9 @@ resilience4j:
         automatic-transition-from-open-to-half-open-enabled: true
         record-exception-predicate: br.com.issler.azura_api.clients.resilience.GatewayCircuitBreakerPredicate
         ignore-exception-predicate: br.com.issler.azura_api.clients.resilience.GatewayCircuitBreakerIgnorePredicate
+  bulkhead:
+    bulkhead-aspect-order: 1
+    instances:
+      fakeGateway:
+        max-concurrent-calls: 10
+        max-wait-duration: 0ms
