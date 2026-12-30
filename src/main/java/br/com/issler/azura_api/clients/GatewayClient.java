@@ -1,5 +1,7 @@
 package br.com.issler.azura_api.clients;
 
+import br.com.issler.azura_api.clients.enums.GatewayErrorType;
+import br.com.issler.azura_api.clients.exceptions.GatewayServiceException;
 import br.com.issler.azura_api.clients.mappers.GatewayErrorMapper;
 import br.com.issler.azura_api.database.models.PaymentEntity;
 import br.com.issler.azura_api.clients.dtos.responses.GatewayPaymentResponse;
@@ -7,6 +9,8 @@ import br.com.issler.azura_api.clients.dtos.requests.GatewayRequestBody;
 import br.com.issler.azura_api.dtos.payment.responses.PaymentResponse;
 import br.com.issler.azura_api.clients.exceptions.GatewayUnexpectedResponseException;
 import br.com.issler.azura_api.mappers.IPaymentMapper;
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
+import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
 import io.github.resilience4j.retry.annotation.Retry;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
@@ -60,6 +64,7 @@ public class GatewayClient {
     }
 
     @Retry(name = "fakeGateway")
+    @CircuitBreaker(name = "fakeGateway", fallbackMethod = "fallbackSend")
     public PaymentResponse send(PaymentEntity payment, String payerCpf, UUID idempotencyKey) {
         // gatewayPaymentResponse and paymentResponse are the same, but we need to map them because the gateway response has a different name for the fields in the future
         GatewayRequestBody gatewayRequestBody = GatewayRequestBody.builder()
@@ -94,5 +99,9 @@ public class GatewayClient {
         } catch (ResourceAccessException e){
             throw errorMapper.map(e);
         }
+    }
+
+    private PaymentResponse fallbackSend(PaymentEntity payment, String payerCpf, UUID idempotencyKey, CallNotPermittedException e) {
+        throw new GatewayServiceException("Gateway circuit breaker is open", GatewayErrorType.CIRCUIT_BREAKER_OPEN);
     }
 }

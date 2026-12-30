@@ -37,3 +37,17 @@ resilience4j:
         exponential-backoff-multiplier: 2
         exponential-max-wait-duration: 10s
         retry-exception-predicate: br.com.issler.azura_api.clients.resilience.GatewayRetryPredicate
+  circuitbreaker:
+    instances:
+      fakeGateway:
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 12
+        minimum-number-of-calls: 6
+        failure-rate-threshold: 40
+        slow-call-duration-threshold: 2s
+        slow-call-rate-threshold: 70
+        wait-duration-in-open-state: 20s
+        permitted-number-of-calls-in-half-open-state: 3
+        automatic-transition-from-open-to-half-open-enabled: true
+        record-exception-predicate: br.com.issler.azura_api.clients.resilience.GatewayCircuitBreakerPredicate
+        ignore-exception-predicate: br.com.issler.azura_api.clients.resilience.GatewayCircuitBreakerIgnorePredicate

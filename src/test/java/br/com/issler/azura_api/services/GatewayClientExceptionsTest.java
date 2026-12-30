@@ -5,6 +5,9 @@ import br.com.issler.azura_api.clients.enums.GatewayErrorType;
 import br.com.issler.azura_api.clients.exceptions.GatewayServiceException;
 import br.com.issler.azura_api.database.models.PaymentEntity;
 import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
+import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -30,6 +33,9 @@ public class GatewayClientExceptionsTest {
     @Autowired
     private GatewayClient gatewayClient;
 
+    @Autowired
+    private CircuitBreakerRegistry circuitBreakerRegistry;
+
     @RegisterExtension
     static WireMockExtension wireMock = WireMockExtension.newInstance()
             .options(wireMockConfig().dynamicPort().containerThreads(10))
@@ -38,6 +44,11 @@ public class GatewayClientExceptionsTest {
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry){
         registry.add("spring.external.gateway-url", wireMock::baseUrl);
+    }
+
+    @AfterEach
+    void resetCircuitBreaker(){
+        circuitBreakerRegistry.circuitBreaker("fakeGateway").reset();
     }
 
     @Test
@@ -104,5 +115,23 @@ public class GatewayClientExceptionsTest {
 
         assertEquals(GatewayErrorType.SERVICE_UNAVAILABLE, exception.getType());
         wireMock.verify(4, postRequestedFor(urlEqualTo("/v1/payments")));
+    }
+
+    @Test
+    @DisplayName("Should prevent gateway requests when circuit breaker is open")
+    void shouldPreventGatewayRequestsWhenCircuitBreakerIsOpen() {
+        CircuitBreaker circuitBreaker = circuitBreakerRegistry.circuitBreaker("fakeGateway");
+        circuitBreaker.transitionToOpenState();
+
+
+
+        GatewayServiceException exception = assertThrows(
+                GatewayServiceException.class,
+                () -> gatewayClient.send(new PaymentEntity(), "00000000000", UUID.randomUUID())
+        );
+
+        assertEquals(GatewayErrorType.CIRCUIT_BREAKER_OPEN, exception.getType());
+
+        wireMock.verify(0, postRequestedFor(urlEqualTo("/v1/payments")));
     }
 }

@@ -11,12 +11,15 @@ public class GatewayRetryPredicate implements Predicate<Throwable> {
             return false;
         }
 
-        return switch (exception.getType()){
+        return switch (exception.getType()) {
             case CONNECT_TIMEOUT,
                  READ_TIMEOUT,
                  CONNECTION_FAILURE,
                  SERVICE_UNAVAILABLE -> true;
-            default -> false;
+            case RATE_LIMITED,
+                 CLIENT_ERROR,
+                 UNKNOWN,
+                 CIRCUIT_BREAKER_OPEN -> false;
         };
     }
 }
