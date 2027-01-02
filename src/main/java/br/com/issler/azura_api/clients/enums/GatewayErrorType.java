@@ -1,6 +1,8 @@
 package br.com.issler.azura_api.clients.enums;
 
-public enum GatewayErrorType {
+import br.com.issler.azura_api.contracts.PaymentFailureReasonType;
+
+public enum GatewayErrorType implements PaymentFailureReasonType {
     CONNECT_TIMEOUT,
     READ_TIMEOUT,
     CONNECTION_FAILURE,

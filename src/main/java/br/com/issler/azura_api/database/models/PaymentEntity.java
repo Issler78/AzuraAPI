@@ -1,5 +1,7 @@
 package br.com.issler.azura_api.database.models;
 
+import br.com.issler.azura_api.contracts.PaymentFailureReasonType;
+import br.com.issler.azura_api.database.converters.PaymentFailureReasonConverter;
 import br.com.issler.azura_api.enums.PaymentMethodType;
 import br.com.issler.azura_api.enums.PaymentStatusType;
 import jakarta.persistence.*;
@@ -31,7 +33,8 @@ public class PaymentEntity {
     private PaymentStatusType status;
 
     @Column(name = "failure_reason")
-    private String failureReason;
+    @Convert(converter = PaymentFailureReasonConverter.class)
+    private PaymentFailureReasonType failureReason;
 
     @Column(name = "amount", nullable = false, precision = 10, scale = 2)
     private BigDecimal amount;

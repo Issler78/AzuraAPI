@@ -1,6 +1,6 @@
 package br.com.issler.azura_api.utils;
 
-import br.com.issler.azura_api.clients.enums.GatewayErrorType;
+import br.com.issler.azura_api.contracts.PaymentFailureReasonType;
 import br.com.issler.azura_api.database.models.PaymentEntity;
 import br.com.issler.azura_api.database.repositories.IPaymentRepository;
 import br.com.issler.azura_api.dtos.payment.requests.CreatePaymentDTO;
@@ -44,9 +44,9 @@ public class PaymentUpdater {
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void setAsFailed(PaymentEntity payment, GatewayErrorType errorType){
+    public void setAsFailed(PaymentEntity payment, PaymentFailureReasonType errorType){
         payment.setStatus(PaymentStatusType.FAILED);
-        payment.setFailureReason(errorType.name());
+        payment.setFailureReason(errorType);
 
         paymentRepository.save(payment);
     }
